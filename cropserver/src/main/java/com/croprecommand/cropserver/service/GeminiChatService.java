@@ -6,8 +6,11 @@ import com.croprecommand.cropserver.dto.ChatResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,6 +30,9 @@ public class GeminiChatService {
 
     private static final String CROP_TOOL_NAME = "predict_crop_with_ml_model";
     private static final int MAX_TOOL_ROUNDS = 3;
+    private static final int MAX_API_ATTEMPTS = 3;
+    private static final long RETRY_DELAY_MILLIS = 300;
+    private static final Logger LOGGER = LoggerFactory.getLogger(GeminiChatService.class);
 
     private static final String SYSTEM_INSTRUCTION = """
             You are Agri Assistant for AgriPredict-360.
@@ -187,9 +193,12 @@ public class GeminiChatService {
     private JsonNode callInteractionsApi(Object input, String previousInteractionId) throws Exception {
         List<String> candidateModels = buildCandidateModels();
         Exception lastError = null;
+        int candidateIndex = 0;
+        int attempts = 0;
 
-        for (int i = 0; i < candidateModels.size(); i++) {
-            String candidateModel = candidateModels.get(i);
+        while (attempts < MAX_API_ATTEMPTS && candidateIndex < candidateModels.size()) {
+            String candidateModel = candidateModels.get(candidateIndex);
+            attempts++;
             try {
                 Map<String, Object> payload = new LinkedHashMap<>();
                 payload.put("model", candidateModel);
@@ -220,26 +229,37 @@ public class GeminiChatService {
                 RuntimeException apiError = new RuntimeException(
                         "Gemini API error (" + status + ") on " + candidateModel + ": " + response.body()
                 );
+                lastError = apiError;
 
-                // Retry with next fallback model on transient overload/rate-limit errors
-                if ((status == 429 || status == 500 || status == 502 || status == 503 || status == 504)
-                        && i < candidateModels.size() - 1) {
-                    System.err.println("⚠️ " + apiError.getMessage() + " — trying fallback model...");
-                    lastError = apiError;
-                    Thread.sleep(400);
-                    continue;
+                if (status == 404) {
+                    candidateIndex++;
+                } else if (isRetryableStatus(status) && candidateIndex < candidateModels.size() - 1) {
+                    candidateIndex++;
+                } else if (!isRetryableStatus(status)) {
+                    throw apiError;
                 }
-
-                throw apiError;
             } catch (HttpTimeoutException e) {
-                System.err.println("⚠️ Timeout on " + candidateModel + " — trying fallback model...");
                 lastError = e;
+            } catch (IOException e) {
+                lastError = e;
+            }
+
+            if (attempts < MAX_API_ATTEMPTS && candidateIndex < candidateModels.size()) {
+                LOGGER.warn("Gemini request attempt {} failed for model {}; retrying", attempts, candidateModel);
+                try {
+                    Thread.sleep(RETRY_DELAY_MILLIS * attempts);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
             }
         }
 
-        throw lastError != null
-                ? lastError
-                : new RuntimeException("All Gemini models are currently unavailable.");
+        throw new RuntimeException("Gemini request failed after " + attempts + " attempts.", lastError);
+    }
+
+    private boolean isRetryableStatus(int status) {
+        return status == 429 || status >= 500 && status <= 599;
     }
 
     private List<String> buildCandidateModels() {

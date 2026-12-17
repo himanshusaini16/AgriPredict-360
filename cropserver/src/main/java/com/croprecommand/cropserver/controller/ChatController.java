@@ -3,6 +3,9 @@ package com.croprecommand.cropserver.controller;
 import com.croprecommand.cropserver.dto.ChatRequest;
 import com.croprecommand.cropserver.dto.ChatResponse;
 import com.croprecommand.cropserver.service.GeminiChatService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,6 +13,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/chat")
 @CrossOrigin
 public class ChatController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChatController.class);
+    private static final String TEMPORARY_ERROR_MESSAGE =
+            "Sorry, our chat service is temporarily unavailable. Please try again shortly.";
 
     private final GeminiChatService geminiChatService;
 
@@ -26,13 +33,10 @@ public class ChatController {
                     ChatResponse.builder().reply(e.getMessage()).build()
             );
         } catch (Exception e) {
-            System.err.println("❌ Chat error: " + e.getMessage());
-            String msg = e.getMessage() != null && (e.getMessage().contains("503") || e.getMessage().contains("timed out"))
-                    ? "The AI service is currently experiencing high demand. Please try again in a few seconds."
-                    : "Sorry, something went wrong while processing your request: " + e.getMessage();
-            return ResponseEntity.internalServerError().body(
+            LOGGER.error("Chat request failed", e);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
                     ChatResponse.builder()
-                            .reply(msg)
+                            .reply(TEMPORARY_ERROR_MESSAGE)
                             .build()
             );
         }
