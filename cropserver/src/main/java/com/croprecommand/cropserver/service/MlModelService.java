@@ -134,24 +134,26 @@ public class MlModelService {
 
             confidence = Math.round(confidence * 100.0) / 100.0;
 
-            // ✅ SAVE EVERYTHING TO MONGODB
-            CropPrediction data =
-                    CropPrediction.builder()
-                            .userId(userId)
-                            .n(n)
-                            .p(p)
-                            .k(k)
-                            .temperature(temperature)
-                            .humidity(humidity)
-                            .ph(ph)
-                            .rainfall(rainfall)
-                            .crop(cropName)
-                            .confidence(confidence)
-                            .createdAt(LocalDateTime.now())
-                            .build();
+            // ✅ SAVE EVERYTHING TO MONGODB when userId is present
+            if (userId != null && !userId.isBlank()) {
+                CropPrediction data =
+                        CropPrediction.builder()
+                                .userId(userId)
+                                .n(n)
+                                .p(p)
+                                .k(k)
+                                .temperature(temperature)
+                                .humidity(humidity)
+                                .ph(ph)
+                                .rainfall(rainfall)
+                                .crop(cropName)
+                                .confidence(confidence)
+                                .createdAt(LocalDateTime.now())
+                                .build();
 
-            cropRepo.save(data);
-            System.out.println("✅ Crop saved to MongoDB: " + data);
+                cropRepo.save(data);
+                System.out.println("✅ Crop saved to MongoDB: " + data);
+            }
 
             return new PredictionResult(cropName, confidence);
         }
@@ -159,9 +161,7 @@ public class MlModelService {
 
 
 
-    // =====================================================
-    // 🦠 DISEASE PREDICTION (IMAGE → CNN → SAVE)
-    // =====================================================
+
     public PredictionResult predictDisease(MultipartFile image,String userId) throws Exception {
 
         // 1️⃣ Upload image to Cloudinary

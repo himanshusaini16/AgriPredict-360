@@ -162,6 +162,7 @@ const Profile = () => {
             ) : profileImage ? (
               <img
                 src={profileImage}
+                referrerPolicy="no-referrer"
                 className="w-24 h-24 rounded-full object-cover border-2 border-green-600"
               />
             ) : (

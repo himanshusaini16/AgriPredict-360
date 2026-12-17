@@ -36,7 +36,11 @@ const AppContextProvider = ({ children }) => {
       });
 
       // console.log("✅ getProfile success:", data);
-      setUserData({ ...data, token });
+      setUserData({
+        ...data,
+        Image: data.Image ?? data.image ?? data.profileImage ?? data.imageUrl,
+        token,
+      });
     } catch (error) {
       console.error(
         "❌ getProfile error:",

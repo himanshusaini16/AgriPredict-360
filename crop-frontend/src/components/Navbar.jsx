@@ -112,6 +112,7 @@ const Navbar = () => {
                     <img
                       src={userData.Image}
                       alt="Profile"
+                      referrerPolicy="no-referrer"
                       className="w-8 h-8 rounded-full"
                     />
                   ) : (
@@ -166,7 +167,12 @@ const Navbar = () => {
             <div className="flex items-center gap-3 pb-4 border-b border-green-600">
               <div className="w-10 h-10 bg-yellow-400 text-green-900 rounded-full flex items-center justify-center font-bold">
                 {userData.Image ? (
-                  <img src={userData.Image} className="w-8 h-8 rounded-full" />
+                  <img
+                    src={userData.Image}
+                    alt="Profile"
+                    referrerPolicy="no-referrer"
+                    className="w-8 h-8 rounded-full"
+                  />
                 ) : (
                   userData.name?.charAt(0).toUpperCase()
                 )}
